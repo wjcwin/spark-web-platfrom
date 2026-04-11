@@ -1,0 +1,1219 @@
+openapi: 3.0.3
+info:
+  title: Spark 任务管理 API
+  description: Spark-on-K8s 任务管理平台的 REST API 规范
+  version: 1.0.0
+  contact:
+    name: Spark Web Platform Team
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: 本地开发服务器
+
+tags:
+  - name: Tasks
+    description: Spark 任务管理
+  - name: Workflows
+    description: 工作流管理
+  - name: Executions
+    description: 执行记录管理
+  - name: Repositories
+    description: 代码仓库管理
+  - name: Builds
+    description: 构建管理
+  - name: Schedules
+    description: 定时计划管理
+  - name: Alerts
+    description: 告警配置管理
+  - name: AI
+    description: AI 分析功能
+
+paths:
+  # ============ 任务管理 ============
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: 获取任务列表
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: search
+          in: query
+          description: 搜索关键词（名称）
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponse'
+    post:
+      tags: [Tasks]
+      summary: 创建任务
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+
+  /tasks/{task_id}:
+    get:
+      tags: [Tasks]
+      summary: 获取任务详情
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Tasks]
+      summary: 更新任务
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskUpdate'
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+    delete:
+      tags: [Tasks]
+      summary: 删除任务
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: 删除成功
+
+  /tasks/{task_id}/execute:
+    post:
+      tags: [Tasks]
+      summary: 执行任务
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '202':
+          description: 执行已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionRecord'
+
+  /tasks/{task_id}/terminate:
+    post:
+      tags: [Tasks]
+      summary: 终止任务执行
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - name: execution_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 终止成功
+        '400':
+          description: 任务未在运行
+
+  # ============ 工作流管理 ============
+  /workflows:
+    get:
+      tags: [Workflows]
+      summary: 获取工作流列表
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowListResponse'
+    post:
+      tags: [Workflows]
+      summary: 创建工作流
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowCreate'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+
+  /workflows/{workflow_id}:
+    get:
+      tags: [Workflows]
+      summary: 获取工作流详情
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+    put:
+      tags: [Workflows]
+      summary: 更新工作流
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkflowUpdate'
+      responses:
+        '200':
+          description: 更新成功
+    delete:
+      tags: [Workflows]
+      summary: 删除工作流
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '204':
+          description: 删除成功
+
+  /workflows/{workflow_id}/execute:
+    post:
+      tags: [Workflows]
+      summary: 执行工作流
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '202':
+          description: 执行已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionRecord'
+
+  # ============ 执行记录 ============
+  /executions:
+    get:
+      tags: [Executions]
+      summary: 获取执行记录列表
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: task_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: workflow_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, SUBMITTED, RUNNING, COMPLETED, FAILED, TERMINATED]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionListResponse'
+
+  /executions/{execution_id}:
+    get:
+      tags: [Executions]
+      summary: 获取执行记录详情
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionRecord'
+
+  /executions/{execution_id}/logs:
+    get:
+      tags: [Executions]
+      summary: 获取执行日志
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - name: tail_lines
+          in: query
+          description: 获取最后 N 行
+          schema:
+            type: integer
+            default: 1000
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  logs:
+                    type: string
+
+  /executions/{execution_id}/webui:
+    get:
+      tags: [Executions]
+      summary: 获取 WebUI 访问地址
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  webui_url:
+                    type: string
+                    description: WebUI 访问地址
+                  history_url:
+                    type: string
+                    description: History Server 地址（仅已完成任务）
+
+  # ============ 代码仓库 ============
+  /repositories:
+    get:
+      tags: [Repositories]
+      summary: 获取代码仓库列表
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepositoryListResponse'
+    post:
+      tags: [Repositories]
+      summary: 添加代码仓库
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepositoryCreate'
+      responses:
+        '201':
+          description: 创建成功
+
+  /repositories/{repo_id}:
+    get:
+      tags: [Repositories]
+      summary: 获取仓库详情
+      parameters:
+        - $ref: '#/components/parameters/RepoId'
+      responses:
+        '200':
+          description: 成功
+    delete:
+      tags: [Repositories]
+      summary: 删除仓库
+      parameters:
+        - $ref: '#/components/parameters/RepoId'
+      responses:
+        '204':
+          description: 删除成功
+
+  /repositories/{repo_id}/branches:
+    get:
+      tags: [Repositories]
+      summary: 获取分支列表
+      parameters:
+        - $ref: '#/components/parameters/RepoId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  branches:
+                    type: array
+                    items:
+                      type: string
+
+  /repositories/{repo_id}/build:
+    post:
+      tags: [Repositories]
+      summary: 触发构建
+      parameters:
+        - $ref: '#/components/parameters/RepoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch]
+              properties:
+                branch:
+                  type: string
+                  description: 构建分支
+      responses:
+        '202':
+          description: 构建已触发
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildRecord'
+
+  # ============ 构建记录 ============
+  /builds:
+    get:
+      tags: [Builds]
+      summary: 获取构建记录列表
+      parameters:
+        - name: repo_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, running, success, failed]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildListResponse'
+
+  /builds/{build_id}:
+    get:
+      tags: [Builds]
+      summary: 获取构建详情
+      parameters:
+        - $ref: '#/components/parameters/BuildId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuildRecord'
+
+  # ============ 定时计划 ============
+  /schedules:
+    get:
+      tags: [Schedules]
+      summary: 获取定时计划列表
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+    post:
+      tags: [Schedules]
+      summary: 创建定时计划
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleCreate'
+      responses:
+        '201':
+          description: 创建成功
+
+  /schedules/{schedule_id}:
+    get:
+      tags: [Schedules]
+      summary: 获取计划详情
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: 成功
+    put:
+      tags: [Schedules]
+      summary: 更新计划
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleUpdate'
+      responses:
+        '200':
+          description: 更新成功
+    delete:
+      tags: [Schedules]
+      summary: 删除计划
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '204':
+          description: 删除成功
+
+  /schedules/{schedule_id}/pause:
+    post:
+      tags: [Schedules]
+      summary: 暂停计划
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: 暂停成功
+
+  /schedules/{schedule_id}/resume:
+    post:
+      tags: [Schedules]
+      summary: 恢复计划
+      parameters:
+        - $ref: '#/components/parameters/ScheduleId'
+      responses:
+        '200':
+          description: 恢复成功
+
+  # ============ 告警配置 ============
+  /alerts:
+    get:
+      tags: [Alerts]
+      summary: 获取告警渠道列表
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertListResponse'
+    post:
+      tags: [Alerts]
+      summary: 添加告警渠道
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertChannelCreate'
+      responses:
+        '201':
+          description: 创建成功
+
+  /alerts/{alert_id}:
+    get:
+      tags: [Alerts]
+      summary: 获取告警渠道详情
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      responses:
+        '200':
+          description: 成功
+    put:
+      tags: [Alerts]
+      summary: 更新告警渠道
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertChannelUpdate'
+      responses:
+        '200':
+          description: 更新成功
+    delete:
+      tags: [Alerts]
+      summary: 删除告警渠道
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      responses:
+        '204':
+          description: 删除成功
+
+  /alerts/{alert_id}/verify:
+    post:
+      tags: [Alerts]
+      summary: 验证告警渠道
+      parameters:
+        - $ref: '#/components/parameters/AlertId'
+      responses:
+        '200':
+          description: 验证成功
+        '400':
+          description: 验证失败
+
+  # ============ AI 分析 ============
+  /ai/analyze/execution/{execution_id}:
+    post:
+      tags: [AI]
+      summary: 分析单次执行日志
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '202':
+          description: 分析任务已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAnalysisReport'
+
+  /ai/analyze/task/{task_id}/trend:
+    post:
+      tags: [AI]
+      summary: 分析任务执行趋势
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days:
+                  type: integer
+                  description: 分析最近 N 天的数据
+                  default: 30
+      responses:
+        '202':
+          description: 分析任务已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAnalysisReport'
+
+  /ai/reports/{report_id}:
+    get:
+      tags: [AI]
+      summary: 获取 AI 分析报告
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAnalysisReport'
+
+components:
+  parameters:
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    WorkflowId:
+      name: workflow_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ExecutionId:
+      name: execution_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RepoId:
+      name: repo_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BuildId:
+      name: build_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ScheduleId:
+      name: schedule_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AlertId:
+      name: alert_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    # 任务相关
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        main_class:
+          type: string
+        main_application_file:
+          type: string
+        arguments:
+          type: array
+          items:
+            type: string
+        spark_config:
+          type: object
+        driver_config:
+          type: object
+        executor_config:
+          type: object
+        retry_count:
+          type: integer
+        retry_interval:
+          type: integer
+        alert_channels:
+          type: array
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    TaskCreate:
+      type: object
+      required: [name, image]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description:
+          type: string
+        image:
+          type: string
+        main_class:
+          type: string
+        main_application_file:
+          type: string
+        arguments:
+          type: array
+          items:
+            type: string
+        spark_config:
+          type: object
+        driver_config:
+          type: object
+          properties:
+            cores:
+              type: integer
+            memory:
+              type: string
+        executor_config:
+          type: object
+          properties:
+            cores:
+              type: integer
+            memory:
+              type: string
+            instances:
+              type: integer
+        retry_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        retry_interval:
+          type: integer
+          minimum: 10
+          maximum: 3600
+        alert_channels:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    TaskUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        image:
+          type: string
+        spark_config:
+          type: object
+        driver_config:
+          type: object
+        executor_config:
+          type: object
+        retry_count:
+          type: integer
+        retry_interval:
+          type: integer
+        alert_channels:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    TaskListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+
+    # 工作流相关
+    Workflow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        tasks:
+          type: object
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+            edges:
+              type: array
+              items:
+                type: object
+        failure_policy:
+          type: string
+          enum: [stop, continue, skip]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    WorkflowCreate:
+      type: object
+      required: [name, tasks]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        tasks:
+          type: object
+          properties:
+            nodes:
+              type: array
+              items:
+                type: object
+            edges:
+              type: array
+              items:
+                type: object
+        failure_policy:
+          type: string
+          enum: [stop, continue, skip]
+          default: stop
+
+    WorkflowUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        tasks:
+          type: object
+        failure_policy:
+          type: string
+          enum: [stop, continue, skip]
+
+    WorkflowListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Workflow'
+        total:
+          type: integer
+
+    # 执行记录
+    ExecutionRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        workflow_id:
+          type: string
+          format: uuid
+        spark_app_id:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUBMITTED, RUNNING, COMPLETED, FAILED, RETRYING, TERMINATED]
+        trigger_source:
+          type: string
+          enum: [manual, scheduled, retry]
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        duration:
+          type: integer
+        error_message:
+          type: string
+        retry_count:
+          type: integer
+        webui_url:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    ExecutionListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionRecord'
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+
+    # 代码仓库
+    Repository:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        url:
+          type: string
+        branches:
+          type: array
+          items:
+            type: string
+        last_sync_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    RepositoryCreate:
+      type: object
+      required: [name, url, username, password]
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+
+    RepositoryListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Repository'
+        total:
+          type: integer
+
+    # 构建记录
+    BuildRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        repo_id:
+          type: string
+          format: uuid
+        branch:
+          type: string
+        commit_hash:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, success, failed]
+        image_tag:
+          type: string
+        build_log:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+
+    BuildListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BuildRecord'
+        total:
+          type: integer
+
+    # 定时计划
+    Schedule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        target_id:
+          type: string
+          format: uuid
+        target_type:
+          type: string
+          enum: [task, workflow]
+        cron_expression:
+          type: string
+        next_run_time:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, paused]
+        last_run_time:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    ScheduleCreate:
+      type: object
+      required: [target_id, target_type, cron_expression]
+      properties:
+        target_id:
+          type: string
+          format: uuid
+        target_type:
+          type: string
+          enum: [task, workflow]
+        cron_expression:
+          type: string
+          description: 5 字段 Cron 表达式
+
+    ScheduleUpdate:
+      type: object
+      properties:
+        cron_expression:
+          type: string
+
+    ScheduleListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+        total:
+          type: integer
+
+    # 告警渠道
+    AlertChannel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum: [email, wecom, dingtalk, feishu]
+        config:
+          type: object
+        verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    AlertChannelCreate:
+      type: object
+      required: [name, type, config]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [email, wecom, dingtalk, feishu]
+        config:
+          type: object
+          description: 根据 type 不同，配置字段不同
+
+    AlertChannelUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        config:
+          type: object
+
+    AlertListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertChannel'
+        total:
+          type: integer
+
+    # AI 分析
+    AIAnalysisReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        execution_id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        workflow_id:
+          type: string
+          format: uuid
+        analysis_type:
+          type: string
+          enum: [single, trend]
+        content:
+          type: string
+          description: Markdown 格式的分析报告
+        tokens_used:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    # 通用响应
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+
+  responses:
+    NotFound:
+      description: 资源未找到
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
