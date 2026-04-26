@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
 import taskService, { type TaskListParams, type TaskCreateRequest, type TaskUpdateRequest } from '@/services/taskService';
-import type { SparkTask } from '@/types';
+import type { Task } from '@/types';
 
 export function useTasks(params: TaskListParams = {}) {
   return useQuery({
