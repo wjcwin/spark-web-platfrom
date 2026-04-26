@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.base_task import BaseTask
 from src.models.execution_record import ExecutionRecord
 from src.models.spark_task import SparkTask
 from src.services.spark_application_builder import SparkApplicationBuilder
@@ -30,13 +31,14 @@ class ExecutionService:
 
     async def execute_task(
         self,
-        task: SparkTask,
+        task: BaseTask,  # Changed from SparkTask to BaseTask
         trigger_source: str = ExecutionRecord.TRIGGER_MANUAL,
     ) -> ExecutionRecord:
-        """Execute a Spark task."""
+        """Execute a task based on its type."""
         # Create execution record
         execution = ExecutionRecord(
             task_id=task.id,
+            task_type=task.task_type,  # New field
             status=ExecutionRecord.STATUS_PENDING,
             trigger_source=trigger_source,
         )
@@ -45,30 +47,13 @@ class ExecutionService:
         await self.session.refresh(execution)
 
         try:
-            # Build SparkApplication
-            app_name, manifest = self.spark_builder.build_application(
-                task_id=task.id,
-                task_name=task.name,
-                image=task.image,
-                main_class=task.main_class,
-                main_application_file=task.main_application_file,
-                arguments=task.arguments,
-                spark_config=task.spark_config,
-                driver_config=task.driver_config,
-                executor_config=task.executor_config,
-            )
-
-            # Submit to Kubernetes
-            await self.spark_client.submit_spark_application(manifest)
-
-            # Update execution record
-            execution.status = ExecutionRecord.STATUS_SUBMITTED
-            execution.spark_app_id = app_name
-            execution.start_time = datetime.utcnow()
-            await self.session.commit()
-
-            logger.info(f"Submitted execution: {execution.id}, app: {app_name}")
-            return execution
+            # Dispatch based on task type
+            if task.task_type == BaseTask.TYPE_SHELL:
+                return await self._execute_shell_task(task, execution)
+            elif task.task_type == BaseTask.TYPE_SPARK:
+                return await self._execute_spark_task(task, execution)
+            else:
+                raise ValueError(f"Unknown task type: {task.task_type}")
 
         except Exception as e:
             execution.status = ExecutionRecord.STATUS_FAILED
@@ -77,6 +62,86 @@ class ExecutionService:
             await self.session.commit()
             logger.error(f"Failed to execute task: {e}")
             raise
+
+    async def _execute_spark_task(
+        self,
+        task,  # Will be SparkTask polymorphic
+        execution: ExecutionRecord,
+    ) -> ExecutionRecord:
+        """Execute a Spark task (original logic)."""
+        # Build SparkApplication
+        app_name, manifest = self.spark_builder.build_application(
+            task_id=task.id,
+            task_name=task.name,
+            image=task.image,
+            main_class=task.main_class,
+            main_application_file=task.main_application_file,
+            arguments=task.arguments,
+            spark_config=task.spark_config,
+            driver_config=task.driver_config,
+            executor_config=task.executor_config,
+        )
+
+        # Submit to Kubernetes
+        await self.spark_client.submit_spark_application(manifest)
+
+        # Update execution record
+        execution.status = ExecutionRecord.STATUS_SUBMITTED
+        execution.spark_app_id = app_name
+        execution.start_time = datetime.utcnow()
+        await self.session.commit()
+
+        logger.info(f"Submitted execution: {execution.id}, app: {app_name}")
+        return execution
+
+    async def _execute_shell_task(
+        self,
+        task,  # Will be ShellTask polymorphic
+        execution: ExecutionRecord,
+    ) -> ExecutionRecord:
+        """Execute a shell task synchronously."""
+        from src.services.shell_executor import ShellExecutor
+
+        execution.status = ExecutionRecord.STATUS_RUNNING
+        execution.start_time = datetime.utcnow()
+        await self.session.commit()
+
+        # Execute command
+        executor = ShellExecutor()
+        result = await executor.execute(
+            command=task.command,
+            working_directory=task.working_directory,
+            timeout=task.timeout,
+        )
+
+        # Update execution with results
+        execution.end_time = datetime.utcnow()
+        execution.duration = int(
+            (execution.end_time - execution.start_time).total_seconds()
+        )
+
+        # Build logs
+        log_content = f"Command: {task.command}\n"
+        log_content += f"Working Directory: {task.working_directory or 'default'}\n"
+        log_content += f"Exit Code: {result['exit_code']}\n\n"
+        log_content += f"STDOUT:\n{result['stdout']}\n\n"
+        log_content += f"STDERR:\n{result['stderr']}\n"
+
+        if result['error']:
+            log_content += f"\nError: {result['error']}\n"
+
+        execution.logs = log_content
+
+        if result["success"]:
+            execution.status = ExecutionRecord.STATUS_COMPLETED
+            logger.info(f"Shell task completed: {execution.id}")
+        else:
+            execution.status = ExecutionRecord.STATUS_FAILED
+            execution.error_message = result.get("error", "Command failed")
+            logger.warning(f"Shell task failed: {execution.id}, error: {execution.error_message}")
+
+        await self.session.commit()
+        return execution
 
     async def get_execution(self, execution_id: str) -> ExecutionRecord | None:
         """Get an execution by ID."""
