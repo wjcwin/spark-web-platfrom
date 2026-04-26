@@ -1,6 +1,7 @@
-"""Models module initialization."""
+"""Models package."""
 
 from src.models.spark_task import SparkTask
+from src.models.base_task import BaseTask
 from src.models.execution_record import ExecutionRecord
 from src.models.workflow import Workflow
 from src.models.code_repository import CodeRepository
@@ -10,6 +11,7 @@ from src.models.schedule_plan import SchedulePlan
 from src.models.ai_analysis_report import AIAnalysisReport
 
 __all__ = [
+    "BaseTask",
     "SparkTask",
     "ExecutionRecord",
     "Workflow",
