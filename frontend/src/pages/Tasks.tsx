@@ -1,42 +1,75 @@
 import { useState } from 'react';
-import { Button, Modal, Input, Pagination, Spin } from 'antd';
+import { Button, Modal, Input, Pagination, Spin, Tabs, Dropdown, Space } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import TaskList from '@/components/TaskList';
 import TaskForm, { type TaskFormValues } from '@/components/TaskForm';
 import { useTasks, useCreateTask, useUpdateTask, useDeleteTask, useExecuteTask } from '@/hooks/useTasks';
-import type { SparkTask } from '@/types';
+import { useCreateShellTask, useUpdateShellTask } from '@/hooks/useShellTasks';
+import type { Task, SparkTask, ShellTask } from '@/types';
 
 function Tasks() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [search, setSearch] = useState('');
+  const [taskTypeFilter, setTaskTypeFilter] = useState<string | undefined>(undefined);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<SparkTask | null>(null);
+  const [creatingTaskType, setCreatingTaskType] = useState<'spark' | 'shell'>('spark');
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  const { data, isLoading } = useTasks({ page, page_size: pageSize, search });
-  const createMutation = useCreateTask();
-  const updateMutation = useUpdateTask();
+  const { data, isLoading } = useTasks({
+    page,
+    page_size: pageSize,
+    search,
+    task_type: taskTypeFilter,
+  });
+  const createSparkMutation = useCreateTask();
+  const createShellMutation = useCreateShellTask();
+  const updateSparkMutation = useUpdateTask();
+  const updateShellMutation = useUpdateShellTask();
   const deleteMutation = useDeleteTask();
   const executeMutation = useExecuteTask();
 
-  const handleCreate = () => {
+  const handleCreateSpark = () => {
     setEditingTask(null);
+    setCreatingTaskType('spark');
     setModalOpen(true);
   };
 
-  const handleEdit = (task: SparkTask) => {
+  const handleCreateShell = () => {
+    setEditingTask(null);
+    setCreatingTaskType('shell');
+    setModalOpen(true);
+  };
+
+  const handleEdit = (task: Task) => {
     setEditingTask(task);
+    setCreatingTaskType(task.task_type);
     setModalOpen(true);
   };
 
   const handleSubmit = (values: TaskFormValues) => {
-    if (editingTask) {
-      updateMutation.mutate(
-        { taskId: editingTask.id, data: values },
-        { onSuccess: () => setModalOpen(false) }
-      );
+    const isEditing = editingTask !== null;
+    const taskType = values.task_type;
+
+    if (isEditing) {
+      if (taskType === 'spark') {
+        updateSparkMutation.mutate(
+          { taskId: editingTask.id, data: values as Partial<SparkTask> },
+          { onSuccess: () => setModalOpen(false) }
+        );
+      } else {
+        updateShellMutation.mutate(
+          { taskId: editingTask.id, data: values as Partial<ShellTask> },
+          { onSuccess: () => setModalOpen(false) }
+        );
+      }
     } else {
-      createMutation.mutate(values, { onSuccess: () => setModalOpen(false) });
+      if (taskType === 'spark') {
+        createSparkMutation.mutate(values, { onSuccess: () => setModalOpen(false) });
+      } else {
+        createShellMutation.mutate(values, { onSuccess: () => setModalOpen(false) }
+        );
+      }
     }
   };
 
@@ -53,24 +86,50 @@ function Tasks() {
     setPage(1);
   };
 
+  const handleTypeFilterChange = (key: string) => {
+    setTaskTypeFilter(key === 'all' ? undefined : key);
+    setPage(1);
+  };
+
+  const createMenuItems = [
+    { key: 'spark', label: 'New Spark Task', onClick: handleCreateSpark },
+    { key: 'shell', label: 'New Shell Task', onClick: handleCreateShell },
+  ];
+
+  const filteredTasks = data?.items || [];
+
   return (
     <div>
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-        <Input.Search
-          placeholder="Search tasks..."
-          allowClear
-          enterButton={<SearchOutlined />}
-          style={{ width: 300 }}
-          onSearch={handleSearch}
-        />
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-          New Task
-        </Button>
+      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', gap: 16 }}>
+        <Space>
+          <Input.Search
+            placeholder="Search tasks..."
+            allowClear
+            enterButton={<SearchOutlined />}
+            style={{ width: 300 }}
+            onSearch={handleSearch}
+          />
+          <Tabs
+            activeKey={taskTypeFilter || 'all'}
+            onChange={handleTypeFilterChange}
+            items={[
+              { key: 'all', label: 'All' },
+              { key: 'spark', label: 'Spark' },
+              { key: 'shell', label: 'Shell' },
+            ]}
+            size="small"
+          />
+        </Space>
+        <Dropdown menu={{ items: createMenuItems }} placement="bottomRight">
+          <Button type="primary" icon={<PlusOutlined />}>
+            New Task
+          </Button>
+        </Dropdown>
       </div>
 
       <Spin spinning={isLoading}>
         <TaskList
-          tasks={data?.items || []}
+          tasks={filteredTasks}
           loading={isLoading}
           onExecute={handleExecute}
           onEdit={handleEdit}
@@ -95,7 +154,7 @@ function Tasks() {
       )}
 
       <Modal
-        title={editingTask ? 'Edit Task' : 'Create Task'}
+        title={editingTask ? `Edit ${creatingTaskType === 'spark' ? 'Spark' : 'Shell'} Task` : `Create ${creatingTaskType === 'spark' ? 'Spark' : 'Shell'} Task`}
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         footer={null}
@@ -103,10 +162,11 @@ function Tasks() {
         destroyOnClose
       >
         <TaskForm
+          taskType={creatingTaskType}
           initialValues={editingTask || undefined}
           onSubmit={handleSubmit}
           onCancel={() => setModalOpen(false)}
-          loading={createMutation.isPending || updateMutation.isPending}
+          loading={createSparkMutation.isPending || createShellMutation.isPending || updateSparkMutation.isPending || updateShellMutation.isPending}
         />
       </Modal>
     </div>
