@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import String, JSON
+from sqlalchemy import String, JSON, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.base_task import BaseTask
@@ -13,8 +13,10 @@ class SparkTask(BaseTask):
 
     __tablename__ = "spark_tasks"
 
-    # Foreign key to base_tasks (implicit through inheritance)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, inherit=True)
+    # Foreign key to base_tasks (joined table inheritance)
+    id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("base_tasks.id"), primary_key=True
+    )
 
     # Spark-specific fields
     image: Mapped[str] = mapped_column(String(500), nullable=False)

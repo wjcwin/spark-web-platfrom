@@ -1,6 +1,6 @@
 """ShellTask model - shell command task type."""
 
-from sqlalchemy import String, Text, Integer
+from sqlalchemy import String, Text, Integer, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.base_task import BaseTask
@@ -11,8 +11,10 @@ class ShellTask(BaseTask):
 
     __tablename__ = "shell_tasks"
 
-    # Foreign key to base_tasks (implicit through inheritance)
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, inherit=True)
+    # Foreign key to base_tasks (joined table inheritance)
+    id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("base_tasks.id"), primary_key=True
+    )
 
     # Shell-specific fields
     command: Mapped[str] = mapped_column(Text, nullable=False)
