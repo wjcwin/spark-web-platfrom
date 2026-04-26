@@ -13,23 +13,19 @@ export interface WorkflowCreateRequest {
 
 export const workflowService = {
   async list(): Promise<Workflow[]> {
-    const response = await apiClient.get('/workflows');
-    return response as Workflow[];
+    return apiClient.get('/workflows') as Promise<Workflow[]>;
   },
 
   async get(workflowId: string): Promise<Workflow> {
-    const response = await apiClient.get(`/workflows/${workflowId}`);
-    return response as Workflow;
+    return apiClient.get(`/workflows/${workflowId}`) as Promise<Workflow>;
   },
 
   async create(data: WorkflowCreateRequest): Promise<Workflow> {
-    const response = await apiClient.post('/workflows', data);
-    return response as Workflow;
+    return apiClient.post('/workflows', data) as Promise<Workflow>;
   },
 
   async update(workflowId: string, data: Partial<WorkflowCreateRequest>): Promise<Workflow> {
-    const response = await apiClient.put(`/workflows/${workflowId}`, data);
-    return response as Workflow;
+    return apiClient.put(`/workflows/${workflowId}`, data) as Promise<Workflow>;
   },
 
   async delete(workflowId: string): Promise<void> {
@@ -37,8 +33,7 @@ export const workflowService = {
   },
 
   async execute(workflowId: string): Promise<unknown> {
-    const response = await apiClient.post(`/workflows/${workflowId}/execute`);
-    return response;
+    return apiClient.post(`/workflows/${workflowId}/execute`);
   },
 };
 

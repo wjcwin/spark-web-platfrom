@@ -14,10 +14,10 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import { Button, Select, Space, Modal, Input, message } from 'antd';
 import { PlayCircleOutlined, SaveOutlined, PlusOutlined } from '@ant-design/icons';
-import type { SparkTask } from '@/types';
+import type { Task } from '@/types';
 
 interface WorkflowEditorProps {
-  availableTasks: SparkTask[];
+  availableTasks: Task[];
   initialNodes?: Node[];
   initialEdges?: Edge[];
   onSave: (nodes: Node[], edges: Edge[], name: string, failurePolicy: string) => void;

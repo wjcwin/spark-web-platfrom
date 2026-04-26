@@ -1,6 +1,6 @@
 import { Form, Input, InputNumber, Button, Space, Card } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
-import type { Task, SparkTask, ShellTask } from '@/types';
+import type { Task } from '@/types';
 
 interface TaskFormProps {
   taskType: 'spark' | 'shell';

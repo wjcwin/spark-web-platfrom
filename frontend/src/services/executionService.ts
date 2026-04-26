@@ -18,18 +18,15 @@ export interface ExecutionListResponse {
 
 export const executionService = {
   async list(params: ExecutionListParams = {}): Promise<ExecutionListResponse> {
-    const response = await apiClient.get('/executions', { params });
-    return response as ExecutionListResponse;
+    return apiClient.get('/executions', { params }) as Promise<ExecutionListResponse>;
   },
 
   async get(executionId: string): Promise<ExecutionRecord> {
-    const response = await apiClient.get(`/executions/${executionId}`);
-    return response as ExecutionRecord;
+    return apiClient.get(`/executions/${executionId}`) as Promise<ExecutionRecord>;
   },
 
   async terminate(executionId: string): Promise<ExecutionRecord> {
-    const response = await apiClient.post(`/executions/${executionId}/terminate`);
-    return response as ExecutionRecord;
+    return apiClient.post(`/executions/${executionId}/terminate`) as Promise<ExecutionRecord>;
   },
 };
 

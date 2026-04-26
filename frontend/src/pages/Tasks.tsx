@@ -65,10 +65,32 @@ function Tasks() {
       }
     } else {
       if (taskType === 'spark') {
-        createSparkMutation.mutate(values, { onSuccess: () => setModalOpen(false) });
+        const sparkData = {
+          name: values.name,
+          description: values.description,
+          image: values.image!,
+          main_class: values.main_class,
+          main_application_file: values.main_application_file,
+          arguments: values.arguments,
+          driver_config: values.driver_config,
+          executor_config: values.executor_config,
+          retry_count: values.retry_count,
+          retry_interval: values.retry_interval,
+          alert_channels: values.alert_channels,
+        };
+        createSparkMutation.mutate(sparkData, { onSuccess: () => setModalOpen(false) });
       } else {
-        createShellMutation.mutate(values, { onSuccess: () => setModalOpen(false) }
-        );
+        const shellData = {
+          name: values.name,
+          description: values.description,
+          command: values.command!,
+          working_directory: values.working_directory,
+          timeout: values.timeout,
+          retry_count: values.retry_count,
+          retry_interval: values.retry_interval,
+          alert_channels: values.alert_channels,
+        };
+        createShellMutation.mutate(shellData, { onSuccess: () => setModalOpen(false) });
       }
     }
   };

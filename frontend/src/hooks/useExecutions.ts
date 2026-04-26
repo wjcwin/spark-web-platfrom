@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
 import executionService, { type ExecutionListParams } from '@/services/executionService';
-import type { ExecutionRecord } from '@/types';
 
 export function useExecutions(params: ExecutionListParams = {}) {
   return useQuery({

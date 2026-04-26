@@ -3,7 +3,7 @@ import { Modal, Typography, Spin, Empty, Alert, Descriptions, Tag } from 'antd';
 import dayjs from 'dayjs';
 import type { ExecutionRecord } from '@/types';
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 interface LogViewerProps {
   execution: ExecutionRecord | null;

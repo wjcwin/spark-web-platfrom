@@ -8,7 +8,7 @@ const { Title, Text } = Typography;
 function CodeManage() {
   const [repositories, setRepositories] = useState<CodeRepository[]>([]);
   const [builds, setBuilds] = useState<BuildRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [_loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [buildModalOpen, setBuildModalOpen] = useState(false);
   const [selectedRepo, setSelectedRepo] = useState<CodeRepository | null>(null);

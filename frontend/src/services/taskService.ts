@@ -61,41 +61,34 @@ export interface ShellTaskUpdateRequest extends Partial<ShellTaskCreateRequest> 
 export const taskService = {
   // Unified list (updated to support filter)
   async list(params: TaskListParams = {}): Promise<TaskListResponse> {
-    const response = await apiClient.get('/tasks', { params });
-    return response as TaskListResponse;
+    return apiClient.get('/tasks', { params }) as Promise<TaskListResponse>;
   },
 
   // Unified get (returns polymorphic Task)
   async get(taskId: string): Promise<Task> {
-    const response = await apiClient.get(`/tasks/${taskId}`);
-    return response as Task;
+    return apiClient.get(`/tasks/${taskId}`) as Promise<Task>;
   },
 
   // Spark task methods (existing - keep backward compatible)
   async create(data: TaskCreateRequest): Promise<SparkTask> {
-    const response = await apiClient.post('/tasks', data);
-    return response as SparkTask;
+    return apiClient.post('/tasks', data) as Promise<SparkTask>;
   },
 
   async update(taskId: string, data: TaskUpdateRequest): Promise<SparkTask> {
-    const response = await apiClient.put(`/tasks/${taskId}`, data);
-    return response as SparkTask;
+    return apiClient.put(`/tasks/${taskId}`, data) as Promise<SparkTask>;
   },
 
   // Shell task methods (new)
   async createShell(data: ShellTaskCreateRequest): Promise<ShellTask> {
-    const response = await apiClient.post('/tasks/shell', data);
-    return response as ShellTask;
+    return apiClient.post('/tasks/shell', data) as Promise<ShellTask>;
   },
 
   async getShell(taskId: string): Promise<ShellTask> {
-    const response = await apiClient.get(`/tasks/shell/${taskId}`);
-    return response as ShellTask;
+    return apiClient.get(`/tasks/shell/${taskId}`) as Promise<ShellTask>;
   },
 
   async updateShell(taskId: string, data: ShellTaskUpdateRequest): Promise<ShellTask> {
-    const response = await apiClient.put(`/tasks/shell/${taskId}`, data);
-    return response as ShellTask;
+    return apiClient.put(`/tasks/shell/${taskId}`, data) as Promise<ShellTask>;
   },
 
   // Common methods
@@ -104,8 +97,7 @@ export const taskService = {
   },
 
   async execute(taskId: string): Promise<unknown> {
-    const response = await apiClient.post(`/tasks/${taskId}/execute`);
-    return response;
+    return apiClient.post(`/tasks/${taskId}/execute`);
   },
 };
 

@@ -4,7 +4,7 @@ import { PlusOutlined, PlayCircleOutlined, DeleteOutlined, EditOutlined } from '
 import WorkflowEditor from '@/components/WorkflowEditor';
 import { useTasks } from '@/hooks/useTasks';
 import workflowService from '@/services/workflowService';
-import type { Workflow, SparkTask } from '@/types';
+import type { Workflow } from '@/types';
 import type { Node, Edge } from 'reactflow';
 
 const { Title, Text } = Typography;

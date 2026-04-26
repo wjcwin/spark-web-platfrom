@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Table, Button, Tag, Space, Modal, Form, Select, Input, Popconfirm, message } from 'antd';
+import { Table, Button, Tag, Space, Modal, Form, Select, Input, Popconfirm } from 'antd';
 import { PauseCircleOutlined, PlayCircleOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import cronstrue from 'cronstrue';
-import type { SchedulePlan, SparkTask, Workflow } from '@/types';
+import type { SchedulePlan, Task, Workflow } from '@/types';
 
 interface ScheduleListProps {
   schedules: SchedulePlan[];
-  tasks: SparkTask[];
+  tasks: Task[];
   workflows: Workflow[];
   loading?: boolean;
   onPause?: (scheduleId: string) => void;
@@ -164,7 +164,7 @@ function ScheduleList({
             <Select
               showSearch
               filterOption={(input, option) =>
-                (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                typeof option?.label === 'string' && option.label.toLowerCase().includes(input.toLowerCase())
               }
             />
           </Form.Item>

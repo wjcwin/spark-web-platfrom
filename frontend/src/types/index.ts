@@ -59,6 +59,7 @@ export interface ExecutionRecord {
   error_message?: string;
   retry_count: number;
   webui_url?: string;
+  logs?: string;
   created_at: string;
 }
 

@@ -3,7 +3,7 @@ import { Typography, Spin, Empty } from 'antd';
 import ScheduleList from '@/components/ScheduleList';
 import { useTasks } from '@/hooks/useTasks';
 import workflowService from '@/services/workflowService';
-import type { SchedulePlan, SparkTask, Workflow } from '@/types';
+import type { SchedulePlan, Workflow } from '@/types';
 
 const { Title } = Typography;
 
