@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dir /b \"D:\\\\0work\\\\git_work\\\\spark-web-platfrom\")",
+      "Bash(findstr /v \".venv node_modules .git .claude .specify\")",
+      "Bash(dir /b \"D:\\\\0work\\\\git_work\\\\spark-web-platfrom\\\\backend\")",
+      "Bash(findstr /v \".venv node_modules .git\")",
+      "Bash(dir /b \"D:\\\\0work\\\\git_work\\\\spark-web-platfrom\\\\frontend\")",
+      "Bash(findstr /v \"node_modules .git\")"
+    ]
+  }
+}
