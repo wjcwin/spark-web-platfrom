@@ -14,7 +14,13 @@ class SparkApplicationBuilder:
     """Service for building SparkApplication CRDs."""
 
     def __init__(self, spark_client: SparkOperatorClient | None = None):
-        self.spark_client = spark_client or SparkOperatorClient()
+        self._spark_client = spark_client  # Lazy initialization
+
+    def _get_spark_client(self) -> SparkOperatorClient:
+        """Get Spark client (lazy)."""
+        if self._spark_client is None:
+            self._spark_client = SparkOperatorClient()
+        return self._spark_client
 
     def generate_app_name(self, task_name: str) -> str:
         """Generate unique SparkApplication name."""
@@ -45,7 +51,8 @@ class SparkApplicationBuilder:
         """
         app_name = self.generate_app_name(task_name)
 
-        manifest = self.spark_client.build_spark_application(
+        spark_client = self._get_spark_client()
+        manifest = spark_client.build_spark_application(
             name=app_name,
             image=image,
             main_class=main_class,

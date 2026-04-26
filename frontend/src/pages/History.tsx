@@ -3,8 +3,9 @@ import { Pagination, Select, Input, Spin, Button, Modal, Descriptions, Tag, Typo
 import { SearchOutlined } from '@ant-design/icons';
 import ExecutionHistory from '@/components/ExecutionHistory';
 import LogViewer from '@/components/LogViewer';
+import WorkflowGantt from '@/components/WorkflowGantt';
 import { useExecutions, useTerminateExecution } from '@/hooks/useExecutions';
-import type { ExecutionRecord } from '@/types';
+import type { ExecutionRecord, WorkflowLogsResponse } from '@/types';
 
 const { Title } = Typography;
 
@@ -16,6 +17,7 @@ function History() {
   const [selectedExecution, setSelectedExecution] = useState<ExecutionRecord | null>(null);
   const [logsModalOpen, setLogsModalOpen] = useState(false);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [ganttModalOpen, setGanttModalOpen] = useState(false);
 
   const { data, isLoading } = useExecutions({
     page,
@@ -27,7 +29,13 @@ function History() {
 
   const handleViewDetail = (execution: ExecutionRecord) => {
     setSelectedExecution(execution);
-    setDetailModalOpen(true);
+    // Workflow execution - show Gantt chart with step executions
+    if (execution.workflow_id) {
+      setGanttModalOpen(true);
+    } else {
+      // Task execution - show detail modal
+      setDetailModalOpen(true);
+    }
   };
 
   const handleViewLogs = (execution: ExecutionRecord) => {
@@ -49,11 +57,16 @@ function History() {
     }
   };
 
-  const loadLogs = async (executionId: string): Promise<string> => {
+  const handleViewTaskDetail = (execution: ExecutionRecord) => {
+    setSelectedExecution(execution);
+    setDetailModalOpen(true);
+    setGanttModalOpen(false);
+  };
+
+  const loadLogs = async (executionId: string): Promise<string | WorkflowLogsResponse> => {
     const response = await fetch(`/api/v1/executions/${executionId}/logs`);
     if (!response.ok) throw new Error('Failed to load logs');
-    const data = await response.json();
-    return data.logs || 'No logs available';
+    return await response.json();
   };
 
   const statusOptions = [
@@ -121,6 +134,7 @@ function History() {
         onLoadLogs={loadLogs}
       />
 
+      {/* Task execution detail modal */}
       <Modal
         title="Execution Detail"
         open={detailModalOpen}
@@ -137,11 +151,23 @@ function History() {
             <Descriptions.Item label="ID" span={2}>
               <code>{selectedExecution.id}</code>
             </Descriptions.Item>
+            <Descriptions.Item label="Task Name">
+              {selectedExecution.task_name || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Task Type">
+              <Tag color={selectedExecution.task_type === 'shell' ? 'cyan' : 'blue'}>
+                {selectedExecution.task_type || '-'}
+              </Tag>
+            </Descriptions.Item>
             <Descriptions.Item label="Task ID">
-              {selectedExecution.task_id || '-'}
+              {selectedExecution.task_id ? (
+                <code>{selectedExecution.task_id}</code>
+              ) : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Workflow ID">
-              {selectedExecution.workflow_id || '-'}
+              {selectedExecution.workflow_id ? (
+                <code>{selectedExecution.workflow_id}</code>
+              ) : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Spark App ID" span={2}>
               {selectedExecution.spark_app_id || '-'}
@@ -185,6 +211,16 @@ function History() {
           </Descriptions>
         )}
       </Modal>
+
+      {/* Workflow execution Gantt chart modal */}
+      {selectedExecution && selectedExecution.workflow_id && (
+        <WorkflowGantt
+          execution={selectedExecution}
+          open={ganttModalOpen}
+          onClose={() => setGanttModalOpen(false)}
+          onViewTaskDetail={handleViewTaskDetail}
+        />
+      )}
     </div>
   );
 }

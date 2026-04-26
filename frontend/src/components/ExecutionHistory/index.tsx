@@ -46,7 +46,7 @@ function ExecutionHistory({
       title: 'ID',
       dataIndex: 'id',
       key: 'id',
-      width: 120,
+      width: 100,
       ellipsis: true,
       render: (id: string) => (
         <Tooltip title={id}>
@@ -55,23 +55,48 @@ function ExecutionHistory({
       ),
     },
     {
-      title: 'Task ID',
-      dataIndex: 'task_id',
-      key: 'task_id',
-      width: 120,
+      title: 'Name',
+      key: 'name',
+      width: 200,
       ellipsis: true,
-      render: (id: string) => id ? (
-        <Tooltip title={id}>
-          <code>{id.slice(0, 8)}...</code>
-        </Tooltip>
-      ) : '-',
+      render: (_: unknown, record: ExecutionRecord) => {
+        // Workflow execution (has workflow_id but no task_id)
+        if (record.workflow_id && !record.task_id) {
+          return (
+            <Tooltip title={`Workflow ID: ${record.workflow_id}`}>
+              <Space>
+                <Tag color="purple">Workflow</Tag>
+                <span>{record.workflow_name || 'Workflow'}</span>
+              </Space>
+            </Tooltip>
+          );
+        }
+        // Task execution (has task_id)
+        if (record.task_id) {
+          const typeColor = record.task_type === 'shell' ? 'cyan' : 'blue';
+          return (
+            <Tooltip title={`Task ID: ${record.task_id}`}>
+              <Space>
+                <Tag color={typeColor}>{record.task_type || 'task'}</Tag>
+                <span>{record.task_name || 'Unknown Task'}</span>
+              </Space>
+            </Tooltip>
+          );
+        }
+        return '-';
+      },
     },
     {
       title: 'Spark App',
       dataIndex: 'spark_app_id',
       key: 'spark_app_id',
+      width: 150,
       ellipsis: true,
-      render: (appId: string) => appId || '-',
+      render: (appId: string) => appId ? (
+        <Tooltip title={appId}>
+          <code>{appId.slice(0, 20)}...</code>
+        </Tooltip>
+      ) : '-',
     },
     {
       title: 'Status',

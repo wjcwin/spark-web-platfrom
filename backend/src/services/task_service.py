@@ -6,13 +6,17 @@ from uuid import UUID
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import selectinload, with_polymorphic
 
 from src.models.base_task import BaseTask
 from src.models.spark_task import SparkTask
+from src.models.shell_task import ShellTask
 from src.lib.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Create polymorphic query base that loads all subclass data in one query
+BaseTaskPoly = with_polymorphic(BaseTask, [SparkTask, ShellTask])
 
 
 class TaskService:
@@ -135,14 +139,18 @@ class TaskService:
         search: str | None = None,
         task_type: str | None = None,
     ) -> tuple[list[BaseTask], int]:
-        """List all tasks with pagination, optionally filtered by type."""
-        query = select(BaseTask)
+        """List all tasks with pagination, optionally filtered by type.
+
+        Uses with_polymorphic to eagerly load subclass data in a single query.
+        """
+        # Use polymorphic query to load all subclass tables
+        query = select(BaseTaskPoly)
 
         if search:
-            query = query.where(BaseTask.name.ilike(f"%{search}%"))
+            query = query.where(BaseTaskPoly.name.ilike(f"%{search}%"))
 
         if task_type:
-            query = query.where(BaseTask.task_type == task_type)
+            query = query.where(BaseTaskPoly.task_type == task_type)
 
         # Count total
         count_query = select(func.count()).select_from(query.subquery())
@@ -150,7 +158,7 @@ class TaskService:
         total = total_result.scalar()
 
         # Get paginated results
-        query = query.order_by(BaseTask.created_at.desc())
+        query = query.order_by(BaseTaskPoly.created_at.desc())
         query = query.offset((page - 1) * page_size).limit(page_size)
 
         result = await self.session.execute(query)
@@ -159,8 +167,8 @@ class TaskService:
         return tasks, total
 
     async def get_task_by_id(self, task_id: str) -> BaseTask | None:
-        """Get any task by ID (returns polymorphic result)."""
+        """Get any task by ID (returns polymorphic result with eager loading)."""
         result = await self.session.execute(
-            select(BaseTask).where(BaseTask.id == task_id)
+            select(BaseTaskPoly).where(BaseTaskPoly.id == task_id)
         )
         return result.scalar_one_or_none()

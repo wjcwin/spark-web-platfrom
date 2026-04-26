@@ -14,15 +14,29 @@ logger = get_logger(__name__)
 
 
 class SparkOperatorClient:
-    """Client for Spark-on-K8s-Operator."""
+    """Client for Spark-on-K8s-Operator with lazy initialization."""
 
     SPARK_APP_GROUP = "sparkoperator.k8s.io"
     SPARK_APP_VERSION = "v1beta2"
     SPARK_APP_PLURAL = "sparkapplications"
 
     def __init__(self, k8s_client: KubernetesClient | None = None):
-        self.k8s_client = k8s_client or KubernetesClient()
+        self._k8s_client = k8s_client  # Lazy initialization
         self.namespace = settings.kube_namespace
+
+    def _get_k8s_client(self) -> KubernetesClient:
+        """Get or create Kubernetes client (lazy)."""
+        if self._k8s_client is None:
+            self._k8s_client = KubernetesClient()
+        return self._k8s_client
+
+    def is_available(self) -> bool:
+        """Check if Kubernetes and Spark Operator are available."""
+        try:
+            client = self._get_k8s_client()
+            return client.is_available()
+        except Exception:
+            return False
 
     def build_spark_application(
         self,
@@ -77,8 +91,12 @@ class SparkOperatorClient:
 
     async def submit_spark_application(self, app_manifest: dict[str, Any]) -> str:
         """Submit SparkApplication to Kubernetes."""
+        k8s_client = self._get_k8s_client()
+        if not k8s_client.is_available():
+            raise RuntimeError("Kubernetes is not available. Cannot submit Spark application.")
+
         try:
-            result = self.k8s_client.custom_api.create_namespaced_custom_object(
+            result = k8s_client.custom_api.create_namespaced_custom_object(
                 group=self.SPARK_APP_GROUP,
                 version=self.SPARK_APP_VERSION,
                 namespace=self.namespace,
@@ -94,8 +112,12 @@ class SparkOperatorClient:
 
     async def get_spark_application_status(self, app_name: str) -> dict[str, Any]:
         """Get SparkApplication status."""
+        k8s_client = self._get_k8s_client()
+        if not k8s_client.is_available():
+            return {"state": "UNAVAILABLE", "error_message": "Kubernetes is not available"}
+
         try:
-            result = self.k8s_client.custom_api.get_namespaced_custom_object(
+            result = k8s_client.custom_api.get_namespaced_custom_object(
                 group=self.SPARK_APP_GROUP,
                 version=self.SPARK_APP_VERSION,
                 namespace=self.namespace,
@@ -121,8 +143,13 @@ class SparkOperatorClient:
 
     async def delete_spark_application(self, app_name: str) -> bool:
         """Delete SparkApplication."""
+        k8s_client = self._get_k8s_client()
+        if not k8s_client.is_available():
+            logger.warning("Kubernetes is not available. Cannot delete Spark application.")
+            return False
+
         try:
-            self.k8s_client.custom_api.delete_namespaced_custom_object(
+            k8s_client.custom_api.delete_namespaced_custom_object(
                 group=self.SPARK_APP_GROUP,
                 version=self.SPARK_APP_VERSION,
                 namespace=self.namespace,
@@ -139,8 +166,12 @@ class SparkOperatorClient:
 
     async def get_pod_logs(self, pod_name: str, namespace: str | None = None, tail_lines: int = 1000) -> str:
         """Get logs from a Spark pod."""
+        k8s_client = self._get_k8s_client()
+        if not k8s_client.is_available():
+            return "Kubernetes is not available. Cannot fetch logs."
+
         try:
-            logs = self.k8s_client.core_api.read_namespaced_pod_log(
+            logs = k8s_client.core_api.read_namespaced_pod_log(
                 name=pod_name,
                 namespace=namespace or self.namespace,
                 tail_lines=tail_lines,

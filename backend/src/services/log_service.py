@@ -10,7 +10,13 @@ class LogService:
     """Service for managing execution logs."""
 
     def __init__(self, spark_client: SparkOperatorClient | None = None):
-        self.spark_client = spark_client or SparkOperatorClient()
+        self._spark_client = spark_client  # Lazy initialization
+
+    def _get_spark_client(self) -> SparkOperatorClient:
+        """Get Spark client (lazy)."""
+        if self._spark_client is None:
+            self._spark_client = SparkOperatorClient()
+        return self._spark_client
 
     async def collect_logs(
         self,
@@ -28,12 +34,18 @@ class LogService:
         Returns:
             Collected logs as string
         """
+        spark_client = self._get_spark_client()
+
+        # If Kubernetes is not available, return message
+        if not spark_client.is_available():
+            return "Kubernetes is not available. Cannot collect logs."
+
         try:
             # If driver pod name not provided, derive it from app name
             if not driver_pod_name:
                 driver_pod_name = f"{spark_app_id}-driver"
 
-            logs = await self.spark_client.get_pod_logs(
+            logs = await spark_client.get_pod_logs(
                 pod_name=driver_pod_name,
                 tail_lines=tail_lines,
             )

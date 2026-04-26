@@ -27,7 +27,14 @@ class ExecutionService:
     ):
         self.session = session
         self.spark_builder = spark_builder or SparkApplicationBuilder()
-        self.spark_client = spark_client or SparkOperatorClient()
+        # Lazy initialization - don't create SparkOperatorClient here
+        self._spark_client = spark_client
+
+    def _get_spark_client(self) -> SparkOperatorClient:
+        """Get Spark client (lazy)."""
+        if self._spark_client is None:
+            self._spark_client = SparkOperatorClient()
+        return self._spark_client
 
     async def execute_task(
         self,
@@ -69,6 +76,17 @@ class ExecutionService:
         execution: ExecutionRecord,
     ) -> ExecutionRecord:
         """Execute a Spark task (original logic)."""
+        spark_client = self._get_spark_client()
+
+        # Check if Kubernetes is available
+        if not spark_client.is_available():
+            execution.status = ExecutionRecord.STATUS_FAILED
+            execution.error_message = "Kubernetes is not available. Please configure kubeconfig or run in-cluster."
+            execution.end_time = datetime.utcnow()
+            await self.session.commit()
+            logger.warning(f"Spark task execution skipped: Kubernetes unavailable for task {task.id}")
+            return execution
+
         # Build SparkApplication
         app_name, manifest = self.spark_builder.build_application(
             task_id=task.id,
@@ -83,7 +101,7 @@ class ExecutionService:
         )
 
         # Submit to Kubernetes
-        await self.spark_client.submit_spark_application(manifest)
+        await spark_client.submit_spark_application(manifest)
 
         # Update execution record
         execution.status = ExecutionRecord.STATUS_SUBMITTED
@@ -157,9 +175,26 @@ class ExecutionService:
         task_id: str | None = None,
         workflow_id: str | None = None,
         status: str | None = None,
+        include_steps: bool = False,
     ) -> tuple[list[ExecutionRecord], int]:
-        """List executions with pagination."""
+        """List executions with pagination.
+
+        By default, only returns top-level executions:
+        - Standalone task executions (has task_id, no workflow_id)
+        - Workflow executions (has workflow_id, no task_id)
+
+        Workflow step executions are hidden unless include_steps=True.
+        """
         query = select(ExecutionRecord)
+
+        # By default, exclude workflow step executions
+        # Step executions have both workflow_id AND task_id
+        if not include_steps:
+            # Only show: (no workflow_id) OR (no task_id)
+            query = query.where(
+                (ExecutionRecord.workflow_id.is_(None)) |
+                (ExecutionRecord.task_id.is_(None))
+            )
 
         if task_id:
             query = query.where(ExecutionRecord.task_id == task_id)
@@ -213,8 +248,15 @@ class ExecutionService:
         if not execution.spark_app_id:
             return execution
 
+        spark_client = self._get_spark_client()
+
+        # If Kubernetes is not available, skip sync
+        if not spark_client.is_available():
+            logger.debug(f"Skipping status sync for execution {execution.id}: Kubernetes unavailable")
+            return execution
+
         try:
-            status_info = await self.spark_client.get_spark_application_status(
+            status_info = await spark_client.get_spark_application_status(
                 execution.spark_app_id
             )
 
@@ -227,6 +269,7 @@ class ExecutionService:
                 "COMPLETED": ExecutionRecord.STATUS_COMPLETED,
                 "FAILED": ExecutionRecord.STATUS_FAILED,
                 "UNKNOWN": execution.status,
+                "UNAVAILABLE": execution.status,
             }
 
             new_status = state_mapping.get(state, execution.status)
@@ -252,8 +295,10 @@ class ExecutionService:
         if execution.is_terminal():
             return execution
 
-        if execution.spark_app_id:
-            await self.spark_client.delete_spark_application(execution.spark_app_id)
+        spark_client = self._get_spark_client()
+
+        if execution.spark_app_id and spark_client.is_available():
+            await spark_client.delete_spark_application(execution.spark_app_id)
 
         return await self.update_execution_status(
             execution, ExecutionRecord.STATUS_TERMINATED

@@ -48,8 +48,11 @@ export interface ExecutorConfig {
 export interface ExecutionRecord {
   id: string;
   task_id?: string;
+  task_name?: string;
   task_type?: string;
   workflow_id?: string;
+  workflow_name?: string;
+  workflow_step_index?: number;
   spark_app_id?: string;
   status: ExecutionStatus;
   trigger_source: TriggerSource;
@@ -73,6 +76,34 @@ export type ExecutionStatus =
   | 'TERMINATED';
 
 export type TriggerSource = 'manual' | 'scheduled' | 'retry';
+
+export interface WorkflowExecutionDetail {
+  workflow_execution: ExecutionRecord;
+  step_executions: ExecutionRecord[];
+}
+
+export interface StepLog {
+  step_index: number;
+  task_id: string;
+  task_name: string | null;
+  task_type: string;
+  status: string;
+  duration: number | null;
+  logs: string;
+  error_message: string | null;
+}
+
+export interface WorkflowLogsResponse {
+  workflow_name: string | null;
+  workflow_status: string;
+  workflow_duration: number | null;
+  total_steps: number;
+  steps: StepLog[];
+}
+
+export interface LogResponse {
+  logs: string;
+}
 
 export interface Workflow {
   id: string;

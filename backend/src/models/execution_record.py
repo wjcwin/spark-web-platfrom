@@ -40,6 +40,10 @@ class ExecutionRecord(Base):
     STATUS_RETRYING = "RETRYING"
     STATUS_TERMINATED = "TERMINATED"
 
+    # Task type constants
+    TYPE_SPARK = "spark"
+    TYPE_SHELL = "shell"
+
     # Trigger source constants
     TRIGGER_MANUAL = "manual"
     TRIGGER_SCHEDULED = "scheduled"

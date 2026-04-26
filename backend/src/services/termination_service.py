@@ -20,8 +20,14 @@ class TerminationService:
         spark_client: SparkOperatorClient | None = None,
     ):
         self.session = session
-        self.spark_client = spark_client or SparkOperatorClient()
+        self._spark_client = spark_client  # Lazy initialization
         self.execution_service = ExecutionService(session)
+
+    def _get_spark_client(self) -> SparkOperatorClient:
+        """Get Spark client (lazy)."""
+        if self._spark_client is None:
+            self._spark_client = SparkOperatorClient()
+        return self._spark_client
 
     async def terminate_execution(self, execution_id: str) -> ExecutionRecord:
         """Terminate a running execution."""
@@ -35,9 +41,10 @@ class TerminationService:
             return execution
 
         # Delete SparkApplication from Kubernetes
-        if execution.spark_app_id:
+        spark_client = self._get_spark_client()
+        if execution.spark_app_id and spark_client.is_available():
             try:
-                await self.spark_client.delete_spark_application(execution.spark_app_id)
+                await spark_client.delete_spark_application(execution.spark_app_id)
                 logger.info(f"Deleted SparkApplication: {execution.spark_app_id}")
             except Exception as e:
                 logger.error(f"Failed to delete SparkApplication: {e}")
