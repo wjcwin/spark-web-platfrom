@@ -1,6 +1,7 @@
 """Task management API endpoints."""
 
-from typing import Any
+from typing import Any, Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.lib.database import get_async_session
 from src.services.task_service import TaskService
 from src.services.execution_service import ExecutionService
+from src.services.shell_task_service import ShellTaskService
 from src.models.spark_task import SparkTask
+from src.models.shell_task import ShellTask
+from src.models.base_task import BaseTask
 
 router = APIRouter()
 
@@ -48,6 +52,49 @@ class TaskUpdate(BaseModel):
     alert_channels: list[str] | None = None
 
 
+class ShellTaskCreate(BaseModel):
+    """Shell task creation request."""
+    name: str = Field(..., min_length=2, max_length=100)
+    description: str | None = None
+    command: str = Field(..., min_length=1)
+    working_directory: str | None = None
+    timeout: int = Field(default=300, ge=1, le=3600)
+    retry_count: int = Field(default=0, ge=0, le=10)
+    retry_interval: int = Field(default=60, ge=10, le=3600)
+    alert_channels: list[str] | None = None
+
+
+class ShellTaskUpdate(BaseModel):
+    """Shell task update request."""
+    name: str | None = Field(None, min_length=2, max_length=100)
+    description: str | None = None
+    command: str | None = Field(None, min_length=1)
+    working_directory: str | None = None
+    timeout: int | None = Field(None, ge=1, le=3600)
+    retry_count: int | None = Field(None, ge=0, le=10)
+    retry_interval: int | None = Field(None, ge=10, le=3600)
+    alert_channels: list[str] | None = None
+
+
+class ShellTaskResponse(BaseModel):
+    """Shell task response."""
+    id: str
+    name: str
+    description: str | None
+    task_type: str
+    command: str
+    working_directory: str | None
+    timeout: int
+    retry_count: int
+    retry_interval: int
+    alert_channels: list[str]
+    created_at: str
+    updated_at: str
+
+    class Config:
+        from_attributes = True
+
+
 class TaskResponse(BaseModel):
     """Task response."""
 
@@ -71,10 +118,39 @@ class TaskResponse(BaseModel):
         from_attributes = True
 
 
+class UnifiedTaskResponse(BaseModel):
+    """Unified task response that includes task_type."""
+    id: str
+    name: str
+    description: str | None
+    task_type: str
+    retry_count: int
+    retry_interval: int
+    alert_channels: list[str]
+    created_at: str
+    updated_at: str
+
+    # Spark-specific (optional)
+    image: str | None = None
+    main_class: str | None = None
+    main_application_file: str | None = None
+    arguments: list[str] | None = None
+    spark_config: dict[str, Any] | None = None
+    driver_config: dict[str, Any] | None = None
+    executor_config: dict[str, Any] | None = None
+
+    # Shell-specific (optional)
+    command: str | None = None
+    working_directory: str | None = None
+    timeout: int | None = None
+
+    class Config:
+        from_attributes = True
+
+
 class TaskListResponse(BaseModel):
     """Task list response."""
-
-    items: list[TaskResponse]
+    items: list[UnifiedTaskResponse]
     total: int
     page: int
     page_size: int
@@ -99,6 +175,61 @@ class ExecutionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+def unified_task_to_response(task: BaseTask) -> UnifiedTaskResponse:
+    """Convert any task model to unified response."""
+    base_fields = {
+        "id": task.id,
+        "name": task.name,
+        "description": task.description,
+        "task_type": task.task_type,
+        "retry_count": task.retry_count,
+        "retry_interval": task.retry_interval,
+        "alert_channels": task.alert_channels,
+        "created_at": task.created_at.isoformat() if task.created_at else "",
+        "updated_at": task.updated_at.isoformat() if task.updated_at else "",
+    }
+
+    # Add type-specific fields
+    if task.task_type == "spark":
+        spark_task = task
+        base_fields.update({
+            "image": spark_task.image,
+            "main_class": spark_task.main_class,
+            "main_application_file": spark_task.main_application_file,
+            "arguments": spark_task.arguments,
+            "spark_config": spark_task.spark_config,
+            "driver_config": spark_task.driver_config,
+            "executor_config": spark_task.executor_config,
+        })
+    elif task.task_type == "shell":
+        shell_task = task
+        base_fields.update({
+            "command": shell_task.command,
+            "working_directory": shell_task.working_directory,
+            "timeout": shell_task.timeout,
+        })
+
+    return UnifiedTaskResponse(**base_fields)
+
+
+def shell_task_to_response(task: ShellTask) -> ShellTaskResponse:
+    """Convert ShellTask model to response."""
+    return ShellTaskResponse(
+        id=task.id,
+        name=task.name,
+        description=task.description,
+        task_type=task.task_type,
+        command=task.command,
+        working_directory=task.working_directory,
+        timeout=task.timeout,
+        retry_count=task.retry_count,
+        retry_interval=task.retry_interval,
+        alert_channels=task.alert_channels,
+        created_at=task.created_at.isoformat() if task.created_at else "",
+        updated_at=task.updated_at.isoformat() if task.updated_at else "",
+    )
 
 
 def task_to_response(task: SparkTask) -> TaskResponse:
@@ -127,14 +258,20 @@ async def list_tasks(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     search: str | None = Query(default=None),
+    task_type: Literal["spark", "shell"] | None = Query(default=None, description="Filter by task type"),
     session: AsyncSession = Depends(get_async_session),
 ):
-    """List all tasks with pagination."""
+    """List all tasks with pagination and type filter."""
     service = TaskService(session)
-    tasks, total = await service.list_tasks(page=page, page_size=page_size, search=search)
+    tasks, total = await service.list_all_tasks(
+        page=page,
+        page_size=page_size,
+        search=search,
+        task_type=task_type,
+    )
 
     return TaskListResponse(
-        items=[task_to_response(t) for t in tasks],
+        items=[unified_task_to_response(t) for t in tasks],
         total=total,
         page=page,
         page_size=page_size,
@@ -172,19 +309,19 @@ async def create_task(
     return task_to_response(task)
 
 
-@router.get("/{task_id}", response_model=TaskResponse)
+@router.get("/{task_id}", response_model=UnifiedTaskResponse)
 async def get_task(
     task_id: str,
     session: AsyncSession = Depends(get_async_session),
 ):
-    """Get a task by ID."""
+    """Get a task by ID (polymorphic)."""
     service = TaskService(session)
-    task = await service.get_task(task_id)
+    task = await service.get_task_by_id(task_id)
 
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    return task_to_response(task)
+    return unified_task_to_response(task)
 
 
 @router.put("/{task_id}", response_model=TaskResponse)
@@ -225,7 +362,7 @@ async def execute_task(
 ):
     """Execute a task."""
     task_service = TaskService(session)
-    task = await task_service.get_task(task_id)
+    task = await task_service.get_task_by_id(task_id)
 
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -248,3 +385,76 @@ async def execute_task(
         webui_url=execution.webui_url,
         created_at=execution.created_at.isoformat() if execution.created_at else "",
     )
+
+
+# Shell task endpoints
+@router.post("/shell", response_model=ShellTaskResponse, status_code=201)
+async def create_shell_task(
+    request: ShellTaskCreate,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Create a new shell task."""
+    service = ShellTaskService(session)
+
+    existing = await service.get_task_by_name(request.name)
+    if existing:
+        raise HTTPException(status_code=400, detail="Task name already exists")
+
+    task = await service.create_task(
+        name=request.name,
+        description=request.description,
+        command=request.command,
+        working_directory=request.working_directory,
+        timeout=request.timeout,
+        retry_count=request.retry_count,
+        retry_interval=request.retry_interval,
+        alert_channels=request.alert_channels,
+    )
+
+    return shell_task_to_response(task)
+
+
+@router.get("/shell/{task_id}", response_model=ShellTaskResponse)
+async def get_shell_task(
+    task_id: str,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Get a shell task by ID."""
+    service = ShellTaskService(session)
+    task = await service.get_task(task_id)
+
+    if not task:
+        raise HTTPException(status_code=404, detail="Shell task not found")
+
+    return shell_task_to_response(task)
+
+
+@router.put("/shell/{task_id}", response_model=ShellTaskResponse)
+async def update_shell_task(
+    task_id: str,
+    request: ShellTaskUpdate,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Update a shell task."""
+    service = ShellTaskService(session)
+
+    updates = request.model_dump(exclude_unset=True)
+    task = await service.update_task(task_id, **updates)
+
+    if not task:
+        raise HTTPException(status_code=404, detail="Shell task not found")
+
+    return shell_task_to_response(task)
+
+
+@router.delete("/shell/{task_id}", status_code=204)
+async def delete_shell_task(
+    task_id: str,
+    session: AsyncSession = Depends(get_async_session),
+):
+    """Delete a shell task."""
+    service = ShellTaskService(session)
+    deleted = await service.delete_task(task_id)
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Shell task not found")
