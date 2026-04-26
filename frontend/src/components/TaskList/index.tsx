@@ -1,25 +1,32 @@
 import { Table, Button, Tag, Space, Popconfirm } from 'antd';
 import { PlayCircleOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import type { SparkTask } from '@/types';
+import type { Task, SparkTask, ShellTask } from '@/types';
 
 interface TaskListProps {
-  tasks: SparkTask[];
+  tasks: Task[];
   loading?: boolean;
   onExecute?: (taskId: string) => void;
-  onEdit?: (task: SparkTask) => void;
+  onEdit?: (task: Task) => void;
   onDelete?: (taskId: string) => void;
 }
 
-const statusColors: Record<string, string> = {
-  RUNNING: 'processing',
-  COMPLETED: 'success',
-  FAILED: 'error',
-  PENDING: 'default',
-};
-
 function TaskList({ tasks, loading, onExecute, onEdit, onDelete }: TaskListProps) {
-  const columns: ColumnsType<SparkTask> = [
+  const isSparkTask = (task: Task): task is SparkTask => task.task_type === 'spark';
+  const isShellTask = (task: Task): task is ShellTask => task.task_type === 'shell';
+
+  const columns: ColumnsType<Task> = [
+    {
+      title: 'Type',
+      dataIndex: 'task_type',
+      key: 'task_type',
+      width: 80,
+      render: (type: string) => (
+        <Tag color={type === 'spark' ? 'blue' : 'green'}>
+          {type.toUpperCase()}
+        </Tag>
+      ),
+    },
     {
       title: 'Name',
       dataIndex: 'name',
@@ -27,10 +34,18 @@ function TaskList({ tasks, loading, onExecute, onEdit, onDelete }: TaskListProps
       render: (text: string) => <strong>{text}</strong>,
     },
     {
-      title: 'Image',
-      dataIndex: 'image',
-      key: 'image',
+      title: 'Image / Command',
+      key: 'image_or_command',
       ellipsis: true,
+      render: (_: unknown, record: Task) => {
+        if (isSparkTask(record)) {
+          return <Tag color="default">{record.image}</Tag>;
+        }
+        if (isShellTask(record)) {
+          return <span style={{ fontFamily: 'monospace' }}>{record.command.slice(0, 50)}{record.command.length > 50 ? '...' : ''}</span>;
+        }
+        return null;
+      },
     },
     {
       title: 'Description',
@@ -39,20 +54,28 @@ function TaskList({ tasks, loading, onExecute, onEdit, onDelete }: TaskListProps
       ellipsis: true,
     },
     {
-      title: 'Resources',
-      key: 'resources',
-      render: (_: unknown, record: SparkTask) => (
-        <span>
-          Driver: {record.driver_config?.cores || 1}c / {record.driver_config?.memory || '512m'}
-          <br />
-          Executor: {record.executor_config?.instances || 1}x {record.executor_config?.cores || 1}c / {record.executor_config?.memory || '512m'}
-        </span>
-      ),
+      title: 'Resources / Timeout',
+      key: 'resources_or_timeout',
+      render: (_: unknown, record: Task) => {
+        if (isSparkTask(record)) {
+          return (
+            <span>
+              Driver: {record.driver_config?.cores || 1}c / {record.driver_config?.memory || '512m'}
+              <br />
+              Executor: {record.executor_config?.instances || 1}x {record.executor_config?.cores || 1}c / {record.executor_config?.memory || '512m'}
+            </span>
+          );
+        }
+        if (isShellTask(record)) {
+          return <span>Timeout: {record.timeout}s</span>;
+        }
+        return null;
+      },
     },
     {
       title: 'Retry',
       key: 'retry',
-      render: (_: unknown, record: SparkTask) => (
+      render: (_: unknown, record: Task) => (
         <span>
           {record.retry_count} times / {record.retry_interval}s
         </span>
@@ -61,7 +84,7 @@ function TaskList({ tasks, loading, onExecute, onEdit, onDelete }: TaskListProps
     {
       title: 'Actions',
       key: 'actions',
-      render: (_: unknown, record: SparkTask) => (
+      render: (_: unknown, record: Task) => (
         <Space>
           <Button
             type="primary"
