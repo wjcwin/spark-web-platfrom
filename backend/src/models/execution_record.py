@@ -16,6 +16,7 @@ class ExecutionRecord(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     task_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    task_type: Mapped[str] = mapped_column(String(50), nullable=False, default="spark")
     workflow_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     workflow_step_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     spark_app_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
