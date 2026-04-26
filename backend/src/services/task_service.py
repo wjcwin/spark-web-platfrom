@@ -8,6 +8,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.models.base_task import BaseTask
 from src.models.spark_task import SparkTask
 from src.lib.logging import get_logger
 
@@ -126,3 +127,40 @@ class TaskService:
         await self.session.commit()
         logger.info(f"Deleted task: {task_id}")
         return True
+
+    async def list_all_tasks(
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        search: str | None = None,
+        task_type: str | None = None,
+    ) -> tuple[list[BaseTask], int]:
+        """List all tasks with pagination, optionally filtered by type."""
+        query = select(BaseTask)
+
+        if search:
+            query = query.where(BaseTask.name.ilike(f"%{search}%"))
+
+        if task_type:
+            query = query.where(BaseTask.task_type == task_type)
+
+        # Count total
+        count_query = select(func.count()).select_from(query.subquery())
+        total_result = await self.session.execute(count_query)
+        total = total_result.scalar()
+
+        # Get paginated results
+        query = query.order_by(BaseTask.created_at.desc())
+        query = query.offset((page - 1) * page_size).limit(page_size)
+
+        result = await self.session.execute(query)
+        tasks = list(result.scalars().all())
+
+        return tasks, total
+
+    async def get_task_by_id(self, task_id: str) -> BaseTask | None:
+        """Get any task by ID (returns polymorphic result)."""
+        result = await self.session.execute(
+            select(BaseTask).where(BaseTask.id == task_id)
+        )
+        return result.scalar_one_or_none()
