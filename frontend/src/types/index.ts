@@ -2,6 +2,7 @@ export interface SparkTask {
   id: string;
   name: string;
   description?: string;
+  task_type: 'spark';
   image: string;
   main_class?: string;
   main_application_file?: string;
@@ -15,6 +16,23 @@ export interface SparkTask {
   created_at: string;
   updated_at: string;
 }
+
+export interface ShellTask {
+  id: string;
+  name: string;
+  description?: string;
+  task_type: 'shell';
+  command: string;
+  working_directory?: string;
+  timeout: number;
+  retry_count: number;
+  retry_interval: number;
+  alert_channels: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export type Task = SparkTask | ShellTask;
 
 export interface DriverConfig {
   cores?: number;
@@ -30,6 +48,7 @@ export interface ExecutorConfig {
 export interface ExecutionRecord {
   id: string;
   task_id?: string;
+  task_type?: string;
   workflow_id?: string;
   spark_app_id?: string;
   status: ExecutionStatus;
